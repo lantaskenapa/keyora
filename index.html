@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KEYORA — Password Manager</title>
+<meta name="description" content="KEYORA is a bright, premium password manager. Encrypted vault, generator and security center — all in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+
+<!-- Lock / setup screen -->
+<div class="lock-screen open" id="lockScreen">
+  <div class="lock-card">
+    <div class="logo-mark"><i data-lucide="key-round"></i></div>
+    <h1>KEYORA</h1>
+    <p id="lockTitle">Create your vault</p>
+    <p id="lockSub" style="font-size:14px">Choose a master password. It encrypts everything — KEYORA never sees it.</p>
+    <form id="lockForm">
+      <div id="setupFields">
+        <label style="text-align:left">Your name</label>
+        <input type="text" id="profileName" placeholder="Yanto" autocomplete="name">
+      </div>
+      <label style="text-align:left">Master password</label>
+      <input type="password" id="unlockPassword" placeholder="At least 8 characters" autocomplete="current-password" required>
+      <div id="setupFields2" style="display:contents">
+        <label style="text-align:left" id="confirmLabel">Confirm master password</label>
+        <input type="password" id="confirmPassword" placeholder="Repeat your master password" autocomplete="new-password">
+      </div>
+      <div class="error" id="unlockError"></div>
+      <button class="btn btn-primary" type="submit" id="unlockBtn" style="width:100%;margin-top:18px">Create vault &amp; load demo data</button>
+    </form>
+    <div class="hint">
+      <b>How security works:</b> your master password derives a key with PBKDF2 (210,000 rounds). Your vault is encrypted with AES-256-GCM in this browser before it is stored in localStorage. There is no server and no recovery — if you forget the master password, the vault cannot be opened.
+      <ul class="strength-list">
+        <li>• Demo data is fictional and is encrypted at first setup.</li>
+        <li>• Use the lock button (sidebar) or auto-lock to lock the vault.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app" style="display:none">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="logo">
+      <div class="logo-mark"><i data-lucide="key-round"></i></div>
+      <div><b>KEYORA</b><small>Password Manager</small></div>
+    </div>
+    <div class="nav-label">Menu</div>
+    <button class="nav-item active" data-page="dashboard"><span class="ico ico-purple"><i data-lucide="layout-dashboard"></i></span>Dashboard</button>
+    <button class="nav-item" data-page="vault"><span class="ico ico-blue"><i data-lucide="shield"></i></span>Password Vault<span class="badge" data-count="vault">10</span></button>
+    <button class="nav-item" data-page="generator"><span class="ico ico-mint"><i data-lucide="wand-2"></i></span>Generator</button>
+    <button class="nav-item" data-page="security"><span class="ico ico-amber"><i data-lucide="shield-alert"></i></span>Security Center</button>
+    <div class="nav-label">Library</div>
+    <button class="nav-item" data-page="notes"><span class="ico ico-lav"><i data-lucide="sticky-note"></i></span>Secure Notes</button>
+    <button class="nav-item" data-page="cards"><span class="ico ico-pink"><i data-lucide="credit-card"></i></span>Credit Cards</button>
+    <button class="nav-item" data-page="identity"><span class="ico ico-teal"><i data-lucide="id-card"></i></span>Identity</button>
+    <button class="nav-item" data-page="favorites"><span class="ico ico-amber"><i data-lucide="star"></i></span>Favorites</button>
+    <div class="nav-label">System</div>
+    <button class="nav-item" data-page="settings"><span class="ico ico-blue"><i data-lucide="settings"></i></span>Settings</button>
+    <div class="sidebar-foot">
+      <div class="user-chip"><div class="avatar" id="avatarInit">Y</div><div><b id="userName">Yanto</b><span id="userEmail">yanto@example.com</span></div></div>
+      <button class="lock-btn" id="lockBtn"><i data-lucide="lock"></i> Lock vault</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-btn" id="menuBtn"><i data-lucide="menu"></i></button>
+      <div><h1 id="pageTitle">Good morning 👋</h1><p id="pageSub">Here is your security at a glance.</p></div>
+      <div class="top-actions">
+        <div class="search"><i data-lucide="search"></i><input type="text" placeholder="Search vault…" oninput="vaultQuery=this.value; if(currentPage==='vault') renderVault(); else if(this.value.trim()){ showPage('vault'); }"></div>
+        <button class="btn btn-primary" onclick="openLoginModal(null)"><i data-lucide="plus"></i> Add login</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dashboard">
+      <div class="grid grid-4" style="margin-bottom:16px">
+        <div class="card stat"><div class="ico ico-purple"><i data-lucide="key-round"></i></div><div><b id="statTotal">10</b><span>Total passwords</span></div></div>
+        <div class="card stat"><div class="ico ico-mint"><i data-lucide="shield-check"></i></div><div><b id="statStrong">9</b><span>Strong passwords</span></div></div>
+        <div class="card stat"><div class="ico ico-amber"><i data-lucide="alert-triangle"></i></div><div><b id="statWeak">1</b><span>Weak passwords</span></div></div>
+        <div class="card stat"><div class="ico ico-red"><i data-lucide="copy"></i></div><div><b id="statReused">2</b><span>Reused passwords</span></div></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h3>Security score</h3><p class="sub">Based on weak and reused passwords in your vault.</p>
+          <div class="score-wrap" style="margin-top:16px">
+            <svg class="ring" viewBox="0 0 140 140"><defs><linearGradient id="gradScore" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7c5cff"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient></defs><circle class="ring-bg" cx="70" cy="70" r="56"/><circle class="ring-fg" id="scoreRing" cx="70" cy="70" r="56"/><text x="70" y="68" text-anchor="middle" class="ring-text" id="scoreNumber">78</text><text x="70" y="86" text-anchor="middle" class="ring-sub">/ 100</text></svg>
+            <div><span class="pill pill-green" id="scoreLabel">Good</span><p class="muted" style="margin-top:10px;max-width:260px">Fix weak and reused passwords to raise your score. One tap in Security Center creates a stronger replacement.</p><button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="showPage('security')">Review security</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Security recommendations</h3><p class="sub">Small fixes, big protection.</p>
+          <div id="recList" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Recently added</h3><button class="btn btn-ghost btn-sm" onclick="showPage('vault')">View all →</button></div>
+        <div id="recentList" style="margin-top:6px"></div>
+      </div>
+    </section>
+
+    <!-- VAULT -->
+    <section class="page" id="page-vault">
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div><h3>All logins</h3><p class="sub" id="vaultCount">10 accounts</p></div>
+          <button class="btn btn-primary btn-sm" onclick="openLoginModal(null)"><i data-lucide="plus"></i> Add login</button>
+        </div>
+        <div class="chips" id="catChips" style="margin-top:14px"></div>
+        <div style="margin-top:12px"><input type="text" placeholder="Search by site or username…" oninput="onVaultSearch(this.value)"></div>
+      </div>
+      <div class="card"><div id="vaultList"></div></div>
+    </section>
+
+    <!-- GENERATOR -->
+    <section class="page" id="page-generator">
+      <div class="grid grid-2">
+        <div class="card">
+          <h3>Generate a password</h3><p class="sub">Random, unique, and ready to save.</p>
+          <div class="gen-output" style="margin-top:16px"><span id="genOutput" style="flex:1">••••••••••••••••</span><button class="icon-btn" onclick="copyText(genPassword,'Password copied')"><i data-lucide="copy"></i></button></div>
+          <div style="margin-top:18px"><div style="display:flex;justify-content:space-between"><label style="margin:0">Length</label><b id="genLengthLabel">16 characters</b></div><input type="range" id="genLength" min="8" max="64" value="16" style="margin-top:8px"></div>
+          <div style="margin-top:8px">
+            <div class="toggle-row"><div><b>Uppercase</b><span>A–Z</span></div><label class="switch"><input type="checkbox" id="genUpper" checked><span class="slider"></span></label></div>
+            <div class="toggle-row"><div><b>Lowercase</b><span>a–z</span></div><label class="switch"><input type="checkbox" id="genLower" checked><span class="slider"></span></label></div>
+            <div class="toggle-row"><div><b>Numbers</b><span>0–9</span></div><label class="switch"><input type="checkbox" id="genNumbers" checked><span class="slider"></span></label></div>
+            <div class="toggle-row"><div><b>Symbols</b><span>! @ # $ % &amp; *</span></div><label class="switch"><input type="checkbox" id="genSymbols" checked><span class="slider"></span></label></div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="generatePassword()"><i data-lucide="refresh-cw"></i> Regenerate</button>
+            <button class="btn btn-ghost" onclick="copyText(genPassword,'Password copied')"><i data-lucide="copy"></i> Copy</button>
+            <button class="btn btn-ghost" onclick="useGeneratedPassword()"><i data-lucide="save"></i> Save as login</button>
+          </div>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <h3>Strength</h3><p class="sub">How hard is this password to guess?</p>
+            <div class="meter" style="margin-top:16px"><i id="genStrengthBar" style="width:80%"></i></div>
+            <div style="margin-top:12px"><span class="pill pill-green" id="genStrengthLabel">Strong · 80/100</span></div>
+            <p class="muted" style="margin-top:12px">Tip: 16+ characters with mixed cases, numbers and symbols is a strong default. Never reuse a password across sites.</p>
+          </div>
+          <div class="card"><h3>Recent passwords</h3><p class="sub">This session only — not stored in your vault.</p><div id="genHistory" style="margin-top:8px"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECURITY -->
+    <section class="page" id="page-security">
+      <div class="grid grid-2" style="margin-bottom:16px">
+        <div class="card"><h3>Your security score</h3>
+          <div class="score-wrap" style="margin-top:14px">
+            <svg class="ring" viewBox="0 0 140 140"><circle class="ring-bg" cx="70" cy="70" r="56"/><circle class="ring-fg" id="secRing" cx="70" cy="70" r="56"/><text x="70" y="68" text-anchor="middle" class="ring-text" id="secScore">78/100</text><text x="70" y="86" text-anchor="middle" class="ring-sub">SCORE</text></svg>
+            <p class="muted" style="max-width:240px">Weak passwords cost the most. Reused passwords are the next biggest risk — one leak can unlock several accounts.</p>
+          </div>
+        </div>
+        <div class="card"><h3>At a glance</h3><div style="margin-top:14px;display:grid;gap:10px"><div class="list-row"><div class="ico ico-amber"><i data-lucide="alert-triangle"></i></div><div class="row-main"><b><span id="weakCount">1</span> weak passwords</b><span>Short or easy to guess</span></div></div><div class="list-row"><div class="ico ico-red"><i data-lucide="copy"></i></div><div class="row-main"><b><span id="reusedCount">2</span> reused passwords</b><span>Same password on multiple sites</span></div></div></div></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card"><h3>Weak passwords</h3><div id="weakList" style="margin-top:8px"></div></div>
+        <div class="card"><h3>Reused passwords</h3><div id="reusedList" style="margin-top:8px"></div></div>
+      </div>
+    </section>
+
+    <!-- NOTES -->
+    <section class="page" id="page-notes">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><div><h3 style="font-size:18px">Secure Notes</h3><p class="muted">Encrypted with your vault.</p></div><button class="btn btn-primary btn-sm" onclick="openNoteModal(null)"><i data-lucide="plus"></i> Add note</button></div>
+      <div class="grid grid-3" id="notesGrid"></div>
+    </section>
+
+    <!-- CARDS -->
+    <section class="page" id="page-cards">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><div><h3 style="font-size:18px">Credit Cards</h3><p class="muted">Numbers are masked. Full numbers are encrypted.</p></div><button class="btn btn-primary btn-sm" onclick="openCardModal(null)"><i data-lucide="plus"></i> Add card</button></div>
+      <div class="grid grid-3" id="cardsGrid"></div>
+    </section>
+
+    <!-- IDENTITY -->
+    <section class="page" id="page-identity">
+      <div class="card" style="max-width:720px">
+        <h3>Identity</h3><p class="sub">Personal details for filling forms. Stored encrypted.</p>
+        <form id="identityForm">
+          <div class="form-grid">
+            <div><label>First name</label><input type="text" id="idFirst"></div>
+            <div><label>Last name</label><input type="text" id="idLast"></div>
+            <div><label>Email</label><input type="email" id="idEmail"></div>
+            <div><label>Phone</label><input type="tel" id="idPhone"></div>
+            <div class="full"><label>Address</label><input type="text" id="idAddress"></div>
+            <div><label>Date of birth</label><input type="text" id="idDob" placeholder="YYYY-MM-DD"></div>
+          </div>
+          <button class="btn btn-primary" type="submit" style="margin-top:18px">Save identity</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- FAVORITES -->
+    <section class="page" id="page-favorites">
+      <div class="card" style="margin-bottom:16px"><h3>Favorite logins</h3><div id="favList" style="margin-top:8px"></div></div>
+      <div class="card"><h3>Pinned notes</h3><div id="favNotes" style="margin-top:8px"></div></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <div class="grid grid-2">
+        <div class="card">
+          <h3>Profile</h3>
+          <form id="settingsForm">
+            <label>Name</label><input type="text" id="setName">
+            <label>Email</label><input type="email" id="setEmail">
+            <label>Auto-lock after</label>
+            <select id="setAutoLock"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="0">Never</option></select>
+            <div class="toggle-row"><div><b>Clear clipboard after 30s</b><span>Copied passwords are cleared automatically</span></div><label class="switch"><input type="checkbox" id="setClipboard" checked><span class="slider"></span></label></div>
+            <div class="toggle-row"><div><b>Weak password warnings</b><span>Show warnings on weak logins</span></div><label class="switch"><input type="checkbox" id="setWeak" checked><span class="slider"></span></label></div>
+            <div class="toggle-row"><div><b>Security recommendations</b><span>Show tips on the dashboard</span></div><label class="switch"><input type="checkbox" id="setBreach" checked><span class="slider"></span></label></div>
+            <button class="btn btn-primary" type="submit" style="margin-top:16px">Save settings</button>
+          </form>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <h3>Change master password</h3><p class="sub">This re-encrypts your whole vault with a new key.</p>
+            <label>Current master password</label><input type="password" id="curPw">
+            <label>New master password</label><input type="password" id="newPw">
+            <label>Confirm new password</label><input type="password" id="confPw">
+            <button class="btn btn-ghost" style="margin-top:14px" onclick="changeMasterPassword()">Change master password</button>
+          </div>
+          <div class="card">
+            <h3>Backup &amp; danger zone</h3><p class="sub">Backups are encrypted — they can only be opened with your master password.</p>
+            <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" onclick="exportBackup()"><i data-lucide="download"></i> Download encrypted backup</button>
+              <button class="btn btn-danger btn-sm" onclick="resetVault()">Erase entire vault</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Login modal -->
+<div class="modal-back" id="loginModal"><div class="modal">
+  <div class="modal-head"><h3 id="loginModalTitle">Add login</h3><button class="icon-btn" onclick="closeModal('loginModal')"><i data-lucide="x"></i></button></div>
+  <form id="loginForm">
+    <div class="form-grid">
+      <div><label>Website</label><input type="text" id="fSite" placeholder="GitHub" required></div>
+      <div><label>URL</label><input type="text" id="fUrl" placeholder="github.com"></div>
+      <div><label>Username / email</label><input type="text" id="fUser" placeholder="you@example.com" required></div>
+      <div><label>Category</label><select id="fCat"><option>Work</option><option>Social</option><option>Finance</option><option>Shopping</option><option>Entertainment</option><option>Other</option></select></div>
+      <div class="full"><label>Password</label><div class="pw-row"><input type="password" id="fPass" required><button type="button" class="icon-btn" onclick="togglePwVisibility('fPass',this)"><i data-lucide="eye"></i></button><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fPass').value=genPassword||''; document.getElementById('fPass').type='text'; if(!genPassword) generatePassword(); document.getElementById('fPass').value=genPassword;">Generate</button></div></div>
+      <div class="full"><label>Notes</label><textarea id="fNotes" rows="3" placeholder="Optional notes…"></textarea></div>
+      <div class="full"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fFav" style="width:auto"> Mark as favorite</label></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px"><button class="btn btn-primary" type="submit" style="flex:1">Save login</button><button class="btn btn-danger" type="button" onclick="deleteLogin()">Delete</button></div>
+  </form>
+</div></div>
+
+<!-- Note modal -->
+<div class="modal-back" id="noteModal"><div class="modal">
+  <div class="modal-head"><h3 id="noteModalTitle">Add secure note</h3><button class="icon-btn" onclick="closeModal('noteModal')"><i data-lucide="x"></i></button></div>
+  <form id="noteForm"><label>Title</label><input type="text" id="nTitle" required><label>Content</label><textarea id="nContent" rows="6"></textarea><button class="btn btn-primary" type="submit" style="width:100%;margin-top:16px">Save note</button></form>
+</div></div>
+
+<!-- Card modal -->
+<div class="modal-back" id="cardModal"><div class="modal">
+  <div class="modal-head"><h3 id="cardModalTitle">Add credit card</h3><button class="icon-btn" onclick="closeModal('cardModal')"><i data-lucide="x"></i></button></div>
+  <form id="cardForm">
+    <div class="form-grid">
+      <div><label>Card name</label><input type="text" id="cName" placeholder="Everyday Card"></div>
+      <div><label>Cardholder</label><input type="text" id="cHolder" placeholder="YANTO"></div>
+      <div class="full"><label>Card number</label><input type="text" id="cNumber" placeholder="4242 4242 4242 4242" inputmode="numeric"></div>
+      <div><label>Expiry</label><input type="text" id="cExpiry" placeholder="08/28"></div>
+      <div><label>CVV</label><input type="text" id="cCvv" placeholder="123" inputmode="numeric"></div>
+    </div>
+    <button class="btn btn-primary" type="submit" style="width:100%;margin-top:16px">Save card</button>
+  </form>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<script src="js/app.js"></script>
+</body>
+</html>
